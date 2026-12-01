@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Chat Reply Assistant</title>
+<style>
+  :root { --green:#1f6f54; --green-d:#16523e; --bg:#f3f5f4; --card:#fff; --line:#dfe5e2; --text:#1d2723; --muted:#667570; --red:#b3261e; --amber:#9a6200; --blue:#1d5fa8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:var(--text); background:var(--bg); height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--green); color:#fff; padding:12px 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  header .spacer { flex:1; }
+  header label { font-size:13px; display:flex; align-items:center; gap:6px; }
+  header input, header select { border:0; border-radius:6px; padding:5px 8px; font-size:13px; width:120px; }
+  header select { width:auto; }
+  header button { background:#ffffff22; color:#fff; border:1px solid #ffffff55; border-radius:6px; padding:5px 10px; cursor:pointer; font-size:13px; }
+  header button:hover { background:#ffffff33; }
+  .privacy { background:#fff7e0; border-bottom:1px solid #ecd9a0; color:#5c4300; padding:7px 18px; font-size:13px; }
+  .details-panel { background:#fff; border-bottom:1px solid var(--line); padding:6px 18px; font-size:13.5px; }
+  .details-panel summary { cursor:pointer; font-weight:600; color:var(--green-d); padding:4px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px 12px; margin:8px 0 6px; }
+  .grid label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:2px; }
+  .grid input { border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; color:var(--text); }
+  .details-panel .row { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:12.5px; color:var(--muted); }
+  #thread { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .empty { margin:auto; text-align:center; color:var(--muted); max-width:460px; }
+  .bubble { max-width:760px; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-wrap:break-word; }
+  .patient { align-self:flex-start; background:#e4e9e7; border-bottom-left-radius:4px; }
+  .patient small { display:block; color:var(--muted); font-size:11px; margin-bottom:2px; text-transform:uppercase; letter-spacing:.04em; }
+  .card { align-self:flex-end; width:min(780px,100%); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:0 1px 2px #0001; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .chip { font-size:12px; padding:2px 9px; border-radius:99px; background:#e6f1ec; color:var(--green-d); font-weight:600; }
+  .chip.route { background:#e5eefa; color:var(--blue); }
+  .flag { border-radius:8px; padding:8px 10px; margin:6px 0; font-size:13.5px; border:1px solid; }
+  .flag.red { background:#fdeceb; border-color:#f3b8b4; color:#7a1812; }
+  .flag.amber { background:#fff5e0; border-color:#efd194; color:#6b4500; }
+  .flag.blue { background:#e9f1fb; border-color:#b8d1ee; color:#143f72; }
+  .variants { display:flex; gap:6px; margin:10px 0 6px; flex-wrap:wrap; }
+  .variants button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 10px; cursor:pointer; font-size:13px; }
+  .variants button.on { background:var(--green); color:#fff; border-color:var(--green); }
+  textarea.reply { width:100%; min-height:150px; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; resize:vertical; }
+  .actions { display:flex; gap:8px; align-items:center; margin-top:8px; }
+  .btn { background:var(--green); color:#fff; border:0; border-radius:8px; padding:8px 16px; cursor:pointer; font-size:14px; font-weight:600; }
+  .btn:hover { background:var(--green-d); }
+  .btn.ghost { background:#fff; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .ok { color:var(--green); font-size:13px; font-weight:600; }
+  details { margin-top:8px; font-size:13.5px; color:#38453f; }
+  details summary { cursor:pointer; color:var(--muted); }
+  details ul { margin:6px 0 0 18px; padding:0; }
+  .composer { border-top:1px solid var(--line); background:#fff; padding:12px 18px; display:flex; gap:10px; align-items:flex-end; }
+  .composer textarea { flex:1; border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; min-height:64px; max-height:200px; resize:vertical; }
+  .mine-box { margin-top:12px; border-top:1px dashed var(--line); padding-top:10px; }
+  .mine-box label.t { font-size:13px; font-weight:600; color:var(--green-d); display:block; margin-bottom:4px; }
+  textarea.mine { width:100%; min-height:70px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; resize:vertical; background:#fbfcfb; }
+  .mine-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:13px; }
+  .mine-actions label { display:flex; align-items:center; gap:5px; color:var(--muted); }
+  .snips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .snips button { border:1px solid var(--line); background:#fff; border-radius:99px; padding:3px 10px; font-size:12.5px; cursor:pointer; color:#38453f; }
+  .snips button:hover { background:#e6f1ec; }
+  .checks { margin-top:10px; font-size:13.5px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fafbfa; }
+  .checks b.h { display:block; margin-bottom:4px; font-size:13px; }
+  .checks .it { display:flex; gap:8px; padding:1px 0; }
+  .checks .ok-i { color:var(--green); font-weight:700; }
+  .checks .warn-i { color:var(--amber); font-weight:700; }
+  .checks .info-i { color:var(--blue); font-weight:700; }
+  .hint { font-size:12px; color:var(--muted); padding:0 18px 8px; background:#fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live Chat Reply Assistant</h1>
+  <label>Patient first name <input id="pname" placeholder="e.g. Sophie"></label>
+  <label>Your name <input id="aname" value="Jannelle" placeholder="e.g. Alex"></label>
+  <label>Brand
+    <select id="brand"><option>Hers UK</option><option>Juniper UK</option><option>Hims UK</option></select>
+  </label>
+  <span class="spacer"></span>
+  <button id="clear" title="Remove everything from this screen">Clear chat</button>
+</header>
+<div class="privacy"><b>Privacy:</b> anything you type or paste here stays in this browser tab only. Nothing is saved or sent anywhere, and refreshing or closing the page wipes it. Use the <b>Patient details</b> panel for address and contact details so they fill into replies. Do not copy patient details into any Claude, Cowork or Artifact chat. Suggestions are starting points from UK-PX Knowledge Hub guidance: check the live article and the patient's account before sending.</div>
+
+<details class="details-panel" id="dpanel">
+  <summary>Patient details (optional, for delivery and account concerns)</summary>
+  <div class="grid">
+    <label>Delivery address (street, town)<input id="d_address" placeholder="e.g. 12 Example Road, Leeds" autocomplete="off"></label>
+    <label>Postcode<input id="d_postcode" placeholder="e.g. LS1 1AA" autocomplete="off"></label>
+    <label>Email<input id="d_email" placeholder="name@example.com" autocomplete="off"></label>
+    <label>Phone<input id="d_phone" placeholder="07..." autocomplete="off"></label>
+    <label>Order number<input id="d_order" placeholder="e.g. #12345" autocomplete="off"></label>
+  </div>
+  <div class="row"><button id="wipe" class="btn ghost" type="button">Wipe details</button><span>Empty fields show as [placeholders] in replies. Press Refresh details on a reply after filling these in.</span></div>
+</details>
+
+<div id="thread">
+  <div class="empty" id="empty">
+    <p><b>Paste the patient's message below</b> and press <b>Suggest reply</b> (or Ctrl/Cmd + Enter).</p>
+    <p>You will get the likely concern type, where it should be routed, any safety flags, and a reply you can edit and copy straight into live chat.</p>
+  </div>
+</div>
+
+<div class="hint">Tip: paste the patient's latest message only. For each new message, paste again to get the next suggestion.</div>
+<div class="composer">
+  <textarea id="input" placeholder="Paste the patient's message here..."></textarea>
+  <button class="btn" id="send">Suggest reply</button>
+</div>
+
+<script>
+// ---------- Content ----------
+// Every template avoids internal limits, goodwill amounts and tool links (auto-fail items).
+
+const CATEGORIES = [
+  { id:"delivery", label:"Delivery / missing or late order", route:"PX, with O&D if courier investigation is needed",
+    kw:["delivery","deliver","arrive","arrived","parcel","package","courier","dpd","tracking","track my","missing","lost","not received","hasn't come","hasnt come","damaged","late order","where is my order","where's my order"],
+    notes:["Check the order and tracking in Admin/Shopify before promising anything.","Replacement/refund depends on prior replacement history and fault (courier vs patient vs Eucalyptus). Check the Escalations Process page before offering either.","Use the Patient details panel for the delivery address: confirm it with the patient, and only share details back to the patient you are speaking to, never another patient's.","Courier errors or complex investigations go to the O&D Manager; use the DPD Platinum channel for healthcare deliveries.","Replacement pen: put the ticket On-Hold until it has arrived, do not Solve early."],
+    chat:[
+      {t:"1. Empathy + next step", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for getting in touch. I'm really sorry your order hasn't arrived as expected, and I can see how worrying that is. I'll check the tracking now and update you shortly."},
+      {t:"2. After checking tracking", x:"Thanks for confirming, {name}. I've checked your order and [tracking status / what you found]. [Next step and timeframe, e.g. I've raised this with the courier and will update you by (date)].\n\nIs there anything else I can help with while I have you?"},
+      {t:"3. Confirm delivery address", x:"Thanks, {name}. To make sure your order reaches you, could you please confirm your delivery address is still {address}, {postcode}? If anything has changed, just let me know the new details and I'll update them straight away."}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nI'm really sorry your order hasn't arrived as expected. I'd be frustrated too, and I'll make sure we get to the bottom of this.\n\nI've checked your order and [tracking status / what you found]. [Next step and timeframe].\n\nPlease reply if anything looks different on your side and I'll look into it straight away.\n\nKind regards,\n{agent}" },
+
+  { id:"cancellation", label:"Cancellation / fees / bundle plan", route:"PX Tier 1 first; Escalations only after fee pushback",
+    kw:["cancel","cancellation","stop my plan","stop my subscription","unsubscribe","admin fee","cancellation fee","bundle","auto-renew","auto renew","renewal","renewed","commit","end my plan","stop my treatment"],
+    notes:["Check cancellation rights/exceptions first and never delay a valid cancellation request.","Fee dispute ladder: pushback 1 PX explains the fee/policy; pushback 2 Escalations; pushback 3 Escalations. See the Escalations Process page for what each step can offer. Do not offer or mention waivers yourself before the ladder.","Bundle auto-renewal where no reminder was sent: acknowledge it, same ladder but more flexible.","Commit & Save (3/6 month bundle): follow that SOP page.","Cancellation Typeform macro: Pending (solve after 3 days of silence). In-app cancellation macro: Solve straight after sending."],
+    chat:[
+      {t:"1. Empathy + next step", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for letting me know. I'm sorry to hear you're thinking of cancelling, and I'm happy to help with that. Let me take a look at your plan now."},
+      {t:"2. Fee explanation", x:"Thanks, {name}. I've looked at your plan. [Explain applicable fee/policy clearly and what the patient agreed to at sign-up]. I appreciate that isn't what you were hoping to hear, and I want to make sure you have the full picture before you decide.\n\nWould you like me to go ahead with the cancellation, or talk through the options first?"},
+      {t:"3. Fee pushback (if disputed again)", x:"I completely understand your frustration, {name}, and I don't want to dismiss it. I'm going to ask a senior colleague to review your case so you get a proper answer. They will be in touch by [timeframe].\n\n[Escalate to Escalations Team in Zendesk and note all details]."}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThanks for getting in touch about your plan, and I'm sorry to hear you'd like to cancel.\n\n[Explain applicable fee/policy and next steps clearly.]\n\nIf you'd like me to go ahead, just let me know and I'll confirm everything in writing.\n\nKind regards,\n{agent}" },
+
+  { id:"refund", label:"Refund / Money Back Guarantee", route:"PX; Escalations for exceptions",
+    kw:["refund","money back","guarantee","reimburse","get my money","give me my money","mbg"],
+    notes:["Confirm all three: paid for, reported within policy, documentation provided.","Outside the Money Back Guarantee window: firm but kind pushback, no refund. Any goodwill must stay within the documented limit and be logged with the goodwill macro.","Refunds go through Stripe/ChargeDesk or the relevant process page; follow Refund Processing."],
+    chat:[
+      {t:"1. Empathy + next step", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for getting in touch. I'm sorry things haven't gone as you'd hoped, and I'll look at your refund request now."},
+      {t:"2. Outcome: eligible", x:"Thanks, {name}. I've reviewed your order and I can arrange your refund of [amount]. It will go back to your original payment method and typically takes [timeframe] to appear.\n\nIs there anything else I can help with?"},
+      {t:"3. Outcome: not eligible", x:"Thank you for your patience, {name}. I've reviewed your request against our refund policy, and unfortunately [clear reason, e.g. it falls outside the guarantee period]. I know that's disappointing to hear, and I'm sorry.\n\n[Offer genuine alternatives that apply, e.g. reship/credit, pause, or review by a senior colleague if the patient wants to take it further]."}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThanks for contacting us about your refund, and I'm sorry things haven't gone as you hoped.\n\n[Outcome and clear reason. If approved: amount, destination and timeframe.]\n\nIf there is anything else I can help with, just reply to this email.\n\nKind regards,\n{agent}" },
+
+  { id:"payment", label:"Payment / charge / pricing / discount", route:"PX; Escalations for repeated disputes",
+    kw:["charged","charge","payment","card","declined","failed payment","payment failed","double charge","twice","overcharged","price","pricing","discount","promo","code","cost","expensive","too much","paypal","direct debit","unrecognised","disputed"],
+    notes:["Payment failure: do not retry without escalating if it's a Radar/fraud block or unknown error; advise the patient to contact their bank and raise Ticket Help.","Unrecognised/disputed charge: follow the Unrecognised / Disputed Charge process.","Discount disputes: check for evidence the discount was offered. If the system failed to apply an evidenced discount, honour it; otherwise follow the pricing section of the Escalations Process page. Never quote internal goodwill limits to the patient."],
+    chat:[
+      {t:"1. Empathy + next step", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for getting in touch. I'm sorry for the worry over this, and I'll check your payments now."},
+      {t:"2. After checking", x:"Thanks, {name}. I've checked your account and [what you found, e.g. the charge relates to your (plan/order) on (date)]. [Next step: correct/refund/explain].\n\nDoes that make sense, or would you like me to go through it in more detail?"}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThanks for contacting us about your payment, and I'm sorry for any confusion.\n\nI've checked your account and [what you found]. [Next step and timeframe].\n\nKind regards,\n{agent}" },
+
+  { id:"account", label:"Account / contact details / login", route:"PX Tier 1",
+    kw:["change my email","update my email","new email","change my address","update my address","new address","phone number","change my number","login","log in","password","can't sign in","cant sign in","locked out","update my details","change my details","name change"],
+    notes:["Follow Updating Patient Contact Details (Email & Phone Number): update Admin and Shopify as the process requires.","Anything that doesn't fit the process: escalate to Team Lead."],
+    chat:[
+      {t:"1. Acknowledge", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for getting in touch, and I'm happy to help update that. Could you please let me know the new [email / phone / address] you'd like us to use?"},
+      {t:"2. Confirm change", x:"Thanks, {name}. I've updated your [email/phone/address] to [new detail]. [Any follow-up, e.g. you'll receive a confirmation email].\n\nIs there anything else I can help with today?"},
+      {t:"3. Address updated", x:"Thanks, {name}. I've updated your delivery address to {address}, {postcode}. Your next order will be sent there. Is there anything else I can help with today?"},
+      {t:"4. Confirm contact details", x:"Thanks, {name}. Just to check, the details we now hold for you are email: {email} and phone: {phone}. Is that all correct?"}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThanks for getting in touch. Could you please reply with the new [email / phone / address] you'd like us to use?\n\nOnce I have that, I'll update everything straight away.\n\nKind regards,\n{agent}" },
+
+  { id:"reschedule", label:"Pause / reschedule / next order", route:"PX Tier 1",
+    kw:["pause","reschedule","skip","delay my order","postpone","next order","next delivery","change my delivery date","hold my order","holiday","away"],
+    notes:["Follow the relevant reschedule SOP. Check whether the patient is on a bundle/commitment before offering a pause.","Anything involving dose or treatment changes goes to Medical Support."],
+    chat:[
+      {t:"1. Acknowledge", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for getting in touch, and I'm happy to help with that. Let me take a look at your plan now."},
+      {t:"2. Confirm", x:"Thanks, {name}. I've [rescheduled / paused] your next order to [date]. Your next payment will be taken on [date]. [Any limits/next steps].\n\nIs there anything else I can help with?"}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThanks for letting us know. I've [rescheduled / paused] your next order to [date], and your next payment will be taken on [date].\n\nKind regards,\n{agent}" },
+
+  { id:"privacy", label:"Data privacy / deletion / legal", route:"Escalations immediately (do not handle at Tier 1)",
+    kw:["delete my data","delete my account","gdpr","data protection","subject access","sar request","my data","erase","right to be forgotten","privacy"],
+    notes:["Escalate to the Escalations Team immediately. Follow Data Privacy Requests Guide / Data Deletion + Access Process."],
+    chat:[
+      {t:"1. Holding reply", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thank you for contacting us about your data. I take requests like this seriously, so I'm passing it straight to the specialist team who handle data requests. They'll be in touch by [timeframe].\n\nIs there anything else I can help with in the meantime?"}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThank you for your request. I've passed it to our specialist team who handle data requests, and they will contact you by [timeframe].\n\nKind regards,\n{agent}" },
+
+  { id:"clinical", label:"Clinical / medication question", route:"Medical Support (MS), never answered by PX",
+    kw:["side effect","side-effect","dose","dosage","injection","inject","nausea","nauseous","vomit","sick","medication","medicine","wegovy","mounjaro","ozempic","semaglutide","tirzepatide","pen","missed dose","can i take","is it safe","prescription","prescriber","doctor","clinician","symptoms","constipat","diarrhoea","headache","dizzy"],
+    notes:["Do NOT give any clinical advice: no dosing, injection timing, tapering, medication comparisons or side-effect management beyond an approved macro. Auto-fail if you do.","Route to Medical Support / the prescriber; reassign the ticket (do not merge PX into MS).","Use the approved scoping macro where one exists. Hold the ticket appropriately and note it."],
+    chat:[
+      {t:"1. Route to clinician", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thank you for letting me know, and I'm sorry you're dealing with this. Questions about your medication need to be looked at by our clinical team so you get safe, accurate advice, so I'm passing this to them now. They'll reply by [timeframe].\n\nPlease keep an eye on your messages in the meantime."}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThank you for telling us about this. Because it relates to your treatment, I've passed your message to our Medical Support team who will reply with advice that's right for you. You can expect to hear from them by [timeframe].\n\nKind regards,\n{agent}" },
+
+  { id:"complaint", label:"Complaint / dissatisfaction", route:"PX; Escalations if formal complaint, manager request or 3+ unresolved contacts",
+    kw:["complaint","complain","unacceptable","disgusted","terrible service","awful","appalled","useless","unhappy","disappointed","not happy","poor service","worst","fed up","ridiculous","rude"],
+    notes:["Formal complaint, manager/complaints department request, abusive language or 3+ unresolved back-and-forths: hand to the Escalations Team.","Own the conversation, escalate the decision. Do not skip tiers.","Community-originated complaints stay with the Community Team unless they become formal."],
+    chat:[
+      {t:"1. Own it + acknowledge", x:"Hi {name}! My name is {agent} from the {brand} Support team. I'm really sorry about the experience you've had. That's not the standard we want to give you, and I'd like to put it right.\n\nCould you tell me a little more about what happened so I can look into it properly? [If already clear: summarise the issue back in one sentence.]"},
+      {t:"2. Escalate to specialist", x:"{name}, I want to make sure this gets the attention it deserves. I'm passing your case to a senior colleague in our Escalations Team who will review everything personally and contact you by [timeframe]. Your concern has been formally logged."}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nI'm really sorry about the experience you've described. That's not the standard we aim for.\n\n[Acknowledge the specific issue.] I've [what you've done / passed this to our Escalations Team, who will review it personally and contact you by (timeframe)].\n\nKind regards,\n{agent}" },
+
+  { id:"general", label:"General question (no clear category)", route:"PX Tier 1",
+    kw:[],
+    notes:["No strong category match. Read the whole message, check the Admin profile, and search the UK-PX Knowledge Hub for the matching process page."],
+    chat:[
+      {t:"1. Empathy + next step", x:"Hi {name}! My name is {agent} from the {brand} Support team. Thanks for getting in touch. I'll be happy to help with that."},
+      {t:"2. Follow-up", x:"Thanks, {name}. [Answer the question directly, one point at a time.]\n\nIs there anything else I can help with today?"}
+    ],
+    email:"Hi {name}!\n\nMy name is {agent} from the {brand} Support team.\n\nThanks for getting in touch. [Answer each question clearly, one paragraph per topic.]\n\nKind regards,\n{agent}" }
+];
+
+const FLAGS = [
+  { id:"urgent", level:"red", re:/(chest pain|can'?t breathe|cannot breathe|difficulty breathing|swelling of (my )?(face|lips|throat|tongue)|anaphyla|allergic reaction|severe (abdominal|stomach) pain|pancreatitis|ambulance|a&e|hospital|overdos|suicid|kill myself|self[- ]harm|end my life|collapsed|passed out|vomiting (won'?t|will not) stop)/i,
+    text:"URGENT SAFETY SIGNAL. Do not troubleshoot or reassure. Follow the Medical Support / clinical safety escalation process immediately and use the approved urgent-risk macro. This drafted reply is only a holding message; check the clinical safety page for the exact wording." },
+  { id:"abuse", level:"red", re:/(fuck|shit|bastard|bollocks|scam(mers)?|rip[- ]?off|you'?re (all )?(useless|liars|thieves)|idiots?)/i,
+    text:"Aggressive or abusive language detected. Stay professional. This meets the Escalations Team trigger, so hand over per the Escalations Process. Do not mirror the tone." },
+  { id:"external", level:"red", re:/(ombudsman|trading standards|small claims|solicitor|lawyer|legal action|sue |court|chargeback|financial conduct|cqc|gphc|mhra|report you|press|newspaper|trustpilot)/i,
+    text:"External body / legal / public-review mention. Escalate to the Escalations Team and file the Jira ticket per the Escalations Process (legal awareness). Do not make admissions or commitments in chat." },
+  { id:"manager", level:"amber", re:/(speak to (a |your )?manager|your manager|supervisor|complaints? (dept|department|team)|escalate this|higher up)/i,
+    text:"Manager / complaints-department request: this is an Escalations Team trigger. Do not refuse or stall; log the request and hand over." },
+  { id:"vuln", level:"amber", re:/(lost my job|made redundant|redundancy|unemployed|pregnan|bereave|passed away|died|death of|disabil|universal credit|financial hardship|struggling to pay|mental health|cancer)/i,
+    text:"Possible vulnerability or hardship. Respond with extra care. Any concession needs documentary evidence first (e.g. P45/redundancy letter, MATB1, benefit letter, death certificate). Identify whether the concern is MS or PX before escalating. Do not request sensitive documents in chat; use the approved channel." },
+  { id:"thirdparty", level:"amber", re:/(my (husband|wife|partner|friend|mum|mother|dad|father|sister|brother|daughter|son)'?s? (account|order|treatment|medication))|on behalf of/i,
+    text:"Third-party enquiry. Do not share or discuss another person's account details. Follow the process for authorised representatives/deceased patients." },
+  { id:"pii", level:"blue", re:/(\b\d{3}[ -]?\d{3}[ -]?\d{4}\b|\b0\d{10}\b|\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b|[\w.+-]+@[\w-]+\.[\w.]+|\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b)/i,
+    text:"The pasted text appears to contain personal details (email, phone, postcode, date or similar). They stay on this page only. Put the address and contact details in the Patient details panel so they fill into replies." }
+];
+
+// ---------- Logic ----------
+const $ = id => document.getElementById(id);
+const thread = $("thread"), input = $("input");
+
+function detect(text){
+  const t = " " + text.toLowerCase().replace(/[’]/g,"'") + " ";
+  const scored = CATEGORIES.filter(c=>c.kw.length).map(c=>{
+    let s=0; c.kw.forEach(k=>{ if(t.includes(k)) s += k.includes(" ")?2:1; });
+    return {c,s};
+  }).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  return scored;
+}
+function fill(str){
+  const name = $("pname").value.trim() || "[Name]";
+  const agent = $("aname").value.trim() || "[Your name]";
+  const brand = $("brand").value;
+  const d = (id,ph)=> ($(id).value.trim() || ph);
+  return str.replace(/\{name\}/g,name).replace(/\{agent\}/g,agent).replace(/\{brand\}/g,brand)
+    .replace(/\{address\}/g,d("d_address","[address]")).replace(/\{postcode\}/g,d("d_postcode","[postcode]"))
+    .replace(/\{email\}/g,d("d_email","[email]")).replace(/\{phone\}/g,d("d_phone","[phone]"))
+    .replace(/\{order\}/g,d("d_order","[order number]"));
+}
+async function copyText(text, el){
+  try { await navigator.clipboard.writeText(text); }
+  catch(e){ const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(_){} ta.remove(); }
+  el.textContent="Copied"; setTimeout(()=>el.textContent="",1600);
+}
+
+// ---- Paraphraser: turns an agent's notes/shorthand into a message addressed to the patient (rule-based, runs locally) ----
+function paraphrase(raw){
+  const t = raw.replace(/\r/g,"").trim();
+  if (!t) return t;
+  const pn = ($("pname").value||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const SUBJ = "(?:she|he|the patient|patient|the customer|customer|pt"+(pn?"|"+pn:"")+")";
+  const UK = [[/\bcolor/gi,"colour"],[/\borganiz/gi,"organis"],[/\bapologiz/gi,"apologis"],[/\bcancelation/gi,"cancellation"],[/\bcanceled\b/gi,"cancelled"],[/\bfavor/gi,"favour"],[/\bcenter\b/gi,"centre"],[/\brealiz/gi,"realis"],[/\brecogniz/gi,"recognis"]];
+  const ABBR = [[/\b(pls|plz)\b/gi,"please"],[/\b(thx|thnx)\b/gi,"thanks"],[/\bu\b/gi,"you"],[/\bur\b/gi,"your"],[/\basap\b/gi,"as soon as possible"],[/\btx\b/gi,"treatment"],[/\bw\/\s?/gi,"with "],[/\bb4\b/gi,"before"],[/\btmrw\b/gi,"tomorrow"]];
+  const INTERNAL = [
+    [/\bescalat(?:ed|ing)(?: this| it| the case)?(?: to)?\b/gi,"passed this on to"],
+    [/\bescalations?(?: team)?\b/gi,"a senior colleague"],
+    [/\b(?:zendesk|shopify|chargedesk|lorikeet|admin(?!\s+fee))\b/gi,"our system"],
+    [/\b(?:jira|linear)\b/gi,"our team"],
+    [/\bpx(?: team)?\b/gi,"our team"],
+    [/\b(?:ms|medical support)(?: team)?\b/gi,"our Medical Support team"],
+    [/\btickets?\b/gi,"case"]
+  ];
+  const PP = "checked|reviewed|refunded|processed|updated|cancelled|canceled|sent|raised|reshipped|resent|rebooked|booked|rescheduled|paused|arranged|confirmed|contacted|passed|logged|added|removed|changed|replaced|looked|emailed|called|reordered|requested|submitted|actioned|applied|chased|investigated|found|fixed|resolved|corrected|cleared|issued|approved|spoke|escalated";
+  const lc = x => x.charAt(0).toLowerCase()+x.slice(1);
+  const alreadyPatientFacing = /^(i|i'm|i've|i'll|we|we're|we've|our|please|thank|thanks|sorry|hi|hello|unfortunately|your|you|could you|can you)\b/i;
+
+  function person(x){
+    // third person about the patient -> "you"
+    x = x.replace(new RegExp("\\b"+SUBJ+"'s\\s+(?!been\\b|got\\b|going\\b|not\\b|waiting\\b|had\\b|done\\b|just\\b|still\\b|already\\b|now\\b)(?=\\w)","gi"),"your ");
+    const pairs = [[/'s been\b/i,"'ve been"],[/ has\b/i," have"],[/ is\b/i," are"],[/ was\b/i," were"],[/'s\b/i,"'re"],[/ doesn't\b/i," don't"],[/ hasn't\b/i," haven't"],[/ isn't\b/i," aren't"],[/ wasn't\b/i," weren't"],[/ does\b/i," do"],[/ wants\b/i," want"],[/ needs\b/i," need"],[/ says\b/i," say"],[/ asks\b/i," ask"]];
+    pairs.forEach(([re,rep])=>{ x = x.replace(new RegExp("\\b"+SUBJ+re.source,"gi"), (m)=> m.replace(new RegExp(re.source+"$","i"), rep).replace(new RegExp("^"+SUBJ,"i"),"you")); });
+    x = x.replace(new RegExp("\\b(?:the patient's|patient's|pt's|the customer's|customer's"+(pn?"|"+pn+"'s":"")+")","gi"),"your");
+    x = x.replace(new RegExp("\\b"+SUBJ+"\\b","gi"),"you");
+    x = x.replace(/\b(?:her|his)\s+(?=(?:order|account|plan|payment|refund|treatment|medication|delivery|parcel|package|address|email|details|subscription|bundle|card|prescription|appointment|case|request|query|concern|complaint|next|first|last|current|new|pen|pens)\b)/gi,"your ");
+    x = x.replace(/\b(?:her|him)\b/gi,"you").replace(/\bhis\b/gi,"your");
+    return x;
+  }
+  function polish(x){
+    x = x.replace(/\bi\b/g,"I").replace(/\bI am\b/g,"I'm").replace(/\bI have\b/g,"I've").replace(/\bI will\b/g,"I'll")
+         .replace(/\b[Ii]t is\b/g,"it's").replace(/\bwe are\b/gi,"we're").replace(/\bdo not\b/gi,"don't").replace(/\bdoes not\b/gi,"doesn't").replace(/\bcannot\b/gi,"can't");
+    x = x.replace(/\b(dpd|nhs|gp|uk|mbg|dob)\b/gi, m=>m.toUpperCase());
+    x = x.replace(/\s{2,}/g," ").replace(/\s+([,.!?])/g,"$1").trim();
+    x = x.charAt(0).toUpperCase()+x.slice(1);
+    if (!/[.!?]$/.test(x)) x += ".";
+    return x;
+  }
+  function one(sent){
+    let x = sent.trim().replace(/[.,;:\s]+$/,"");
+    if (!x) return "";
+    ABBR.forEach(([a,b])=>{ x = x.replace(a,b); });
+    UK.forEach(([a,b])=>{ x = x.replace(a,b); });
+    let m;
+    if (!alreadyPatientFacing.test(x)) {
+      if ((m = x.match(new RegExp("^(?:"+SUBJ+"\\s+)?(?:needs?|has) to (.+)$","i")))) { x = "Could you please "+lc(m[1])+"?"; }
+      else if ((m = x.match(new RegExp("^(?:ask(?:ed)?|request(?:ed)?|advise(?:d)?)\\s+(?:her|him|them|"+SUBJ+")?\\s*to (.+)$","i")))) { x = "Could you please "+lc(m[1])+"?"; }
+      else if ((m = x.match(new RegExp("^(?:tell|told|inform(?:ed)?|let)\\s+(?:her|him|them|"+SUBJ+")?\\s*(?:know )?(?:that )?(.+)$","i")))) { x = "I wanted to let you know that "+lc(m[1]); }
+      else if ((m = x.match(/^(?:waiting (?:on|for)|awaiting) (.+)$/i))) { x = "I'm waiting to hear back from "+(/^(the|our|a)\b/i.test(m[1])?m[1]:"the "+m[1]); }
+      else if ((m = x.match(/^(?:can't|cant|cannot) (.+)$/i))) { x = "Unfortunately, I can't "+m[1]; }
+      else if ((m = x.match(/^(?:unable to|not able to) (.+)$/i))) { x = "Unfortunately, I'm unable to "+m[1]; }
+      else if ((m = x.match(/^no refund\b(.*)$/i))) { x = "Unfortunately, we're unable to offer a refund"+m[1]; }
+      else if ((m = x.match(/^(?:will|going to|gonna|ill) (.+)$/i))) { x = "I'll "+m[1]; }
+      else if (new RegExp("^(?:"+PP+")\\b","i").test(x)) { x = "I've "+lc(x).replace(/^spoke\b/,"spoken").replace(/^canceled\b/,"cancelled").replace(/^(\w+),\s+with\b/,"$1 and it's with").replace(/^(\w+),\s+(?!and\b)/,"$1 and "); }
+    }
+    INTERNAL.forEach(([a,b])=>{ x = x.replace(a,b); });
+    x = person(x);
+    return polish(x);
+  }
+  const sentences = t.split(/\n+|(?<=[.!?])\s+|;\s*|(?<=,)\s+(?=(?:told|tell|inform(?:ed)?|ask(?:ed)?|advis(?:e|ed)|needs? to|will|can't|cannot)\b)/).map(one).filter(Boolean);
+  if (sentences.length <= 3) return sentences.join(" ");
+  const groups = [];
+  for (let i=0;i<sentences.length;i+=2) groups.push(sentences.slice(i,i+2).join(" "));
+  return groups.join("\n\n");
+}
+
+const CLOSING_RE = /\n\n(?=(Is there anything else|If there is anything else|Please reply|Kind regards))/;
+function insertBeforeClosing(text, add){
+  const m = text.match(CLOSING_RE);
+  if (m) return text.slice(0, m.index) + "\n\n" + add + text.slice(m.index);
+  return text.replace(/\s+$/,"") + "\n\n" + add;
+}
+function patientQuestions(text){
+  return (text.replace(/\s+/g," ").match(/[^.!?]*\?/g) || []).map(q=>q.trim()).filter(q=>q.length>3);
+}
+function runChecks(reply, patientText){
+  const out = [];
+  const add = (lvl, msg)=> out.push({lvl, msg});
+  if (!reply.trim()) { add("warn","The reply is empty."); return out; }
+  /^\s*Hi /.test(reply) ? add("ok","Opens with a greeting.") : add("info","No greeting at the start. Fine for a mid-chat follow-up; add one for a first message.");
+  const br = reply.match(/\[[^\]]+\]/g);
+  br ? add("warn","Still contains "+br.length+" [bracket] placeholder"+(br.length>1?"s":"")+" to fill in: "+[...new Set(br)].slice(0,4).join(", ")+(br.length>4?"...":"")) : add("ok","No unfilled [bracket] placeholders.");
+  /(sorry|understand|appreciate|frustrat|thank|worry|disappoint)/i.test(reply) ? add("ok","Acknowledges the patient's situation.") : add("info","No empathy or acknowledgement line. Add one if the patient seems upset or worried.");
+  /(by \S+|within \S+|shortly|straight away|right away|today|tomorrow|update you|let you know|will (be in touch|reply|contact)|typically takes)/i.test(reply) ? add("ok","Gives a next step or timeframe.") : add("warn","No next step or timeframe. Tell the patient what happens next and when.");
+  /(is there anything else|let me know|reply|get back to me|if you)/i.test(reply) ? add("ok","Invites the patient to come back.") : add("info","Consider closing with an invitation to reply or an offer of more help.");
+  /(\b\d+(\.\d+)?\s?(mg|ml|mcg|units?)\b|\bdos(e|age|ing)\b|stop taking|skip (a |your )?dose|increase your|reduce your|double up|take (an |two |three |another |more )?(extra|more|another)|extra (mg|dose|units?|pen)|inject (it )?(earlier|later|again|twice)|is it safe|safe to take|side effects? (should|will|are normal))/i.test(reply) ? add("warn","Looks like clinical advice (dose, timing, safety or side effects). PX must not give this. Route to Medical Support instead.") : add("ok","No clinical advice detected.");
+  /(goodwill|waive|waiver|manager approval|up to £|maximum of £|our limit|we are allowed|escalations? (can|may|team can)|£\s?\d+\s?(off|goodwill|discount))/i.test(reply) ? add("warn","May reveal internal limits, goodwill or fee-waiver rules. Do not offer or state these unless the process step allows it.") : add("ok","No internal limits mentioned.");
+  /(https?:\/\/|www\.|zendesk|notion|slack|jira|linear|shopify|chargedesk|lorikeet|\badmin\b)/i.test(reply) ? add("warn","Mentions an internal tool, system or link. Never share internal tools or system information with a patient.") : add("ok","No internal tools or links.");
+  /\b(color|organize|apologize|cancelation|favor|center|realize|recognize|license)\b/i.test(reply) ? add("warn","US spelling found. Use British English (e.g. colour, organise, apologise, cancellation).") : add("ok","British English spelling.");
+  /(^|[\s(])i(\s|')/.test(reply) ? add("warn","A lowercase \"i\" was found. Capitalise it.") : null;
+  const qs = patientQuestions(patientText);
+  if (qs.length) add("info", "The patient asked "+qs.length+" question"+(qs.length>1?"s":"")+". Make sure each is answered: "+qs.slice(0,4).map(q=>"“"+(q.length>70?q.slice(0,70)+"…":q)+"”").join("  ·  "));
+  else add("info","Re-read the patient's message and check every concern or request is covered, including anything earlier in the thread.");
+  return out;
+}
+
+function addCard(text){
+  $("empty") && $("empty").remove();
+
+  const p = document.createElement("div"); p.className="bubble patient";
+  const lab = document.createElement("small"); lab.textContent="Patient message";
+  const body = document.createElement("span"); body.textContent = text;
+  p.append(lab, body); thread.appendChild(p);
+
+  const ranked = detect(text);
+  let cat = ranked.length ? ranked[0].c : CATEGORIES.find(c=>c.id==="general");
+  const flags = FLAGS.filter(f=>f.re.test(text));
+  const urgent = flags.some(f=>f.id==="urgent");
+  const clinical = CATEGORIES.find(c=>c.id==="clinical");
+  if (urgent) cat = clinical;   // urgent safety always routes via clinical holding reply
+
+  const card = document.createElement("div"); card.className="card";
+
+  const chips = document.createElement("div"); chips.className="chips";
+  const c1 = document.createElement("span"); c1.className="chip"; c1.textContent = cat.label;
+  const c2 = document.createElement("span"); c2.className="chip route"; c2.textContent = "Route: " + cat.route;
+  chips.append(c1,c2);
+  ranked.slice(1,3).forEach(r=>{ const o=document.createElement("span"); o.className="chip"; o.style.background="#eef1ef"; o.style.color="#55645e"; o.textContent="Also possible: "+r.c.label; chips.appendChild(o); });
+  card.appendChild(chips);
+
+  flags.forEach(f=>{ const d=document.createElement("div"); d.className="flag "+f.level; d.textContent=f.text; card.appendChild(d); });
+
+  // variants: chat variants + email
+  const variants = [...cat.chat.map(v=>({t:v.t,x:v.x})), {t:"Email version", x:cat.email}];
+  const bar = document.createElement("div"); bar.className="variants";
+  const ta = document.createElement("textarea"); ta.className="reply";
+  let cur = 0; let inserted = "";
+  function show(i){ cur=i; ta.value = fill(variants[i].x); inserted = ""; [...bar.children].forEach((b,j)=>b.classList.toggle("on",j===i)); if (typeof applyMine==="function") applyMine(); else if (typeof checks==="function") checks(); }
+  variants.forEach((v,i)=>{ const b=document.createElement("button"); b.textContent=v.t; b.onclick=()=>show(i); bar.appendChild(b); });
+  card.append(bar, ta);
+
+  // --- Agent's own suggestion box ---
+  const mine = document.createElement("div"); mine.className="mine-box";
+  const mlab = document.createElement("label"); mlab.className="t"; mlab.textContent="Your own suggestion or points to add";
+  const mta = document.createElement("textarea"); mta.className="mine";
+  mta.placeholder="Type your notes or advice in your own words, shorthand is fine (e.g. “checked, with DPD, out for delivery tomorrow” or “needs to confirm address”). It is rewritten as a message to the patient and added to the reply automatically.";
+  const mact = document.createElement("div"); mact.className="mine-actions";
+  const status = document.createElement("span"); status.style.color="var(--muted)"; status.textContent="Your points are rewritten for the patient and added to the reply automatically as you type.";
+  mact.append(status);
+  const snips = document.createElement("div"); snips.className="snips";
+  [["Apology","I'm sorry for the inconvenience this has caused."],["Timeframe","I'll update you by [date/timeframe]."],["Reassurance","I'll make sure this is looked at properly."],["Anything else","Is there anything else I can help with today?"],["Follow-up","Please let me know if anything changes and I'll look into it straight away."]].forEach(([l,t])=>{
+    const b=document.createElement("button"); b.type="button"; b.textContent="+ "+l; b.title=t; b.onclick=()=>{ ta.value = insertBeforeClosing(ta.value, t); checks(); }; snips.appendChild(b);
+  });
+  mine.append(mlab, mta, mact, snips);
+  card.appendChild(mine);
+
+  // Auto-apply: paraphrase the agent's points and place them in the reply (before the closing line), live as they type.
+  function applyMine(){
+    let cur = ta.value;
+    if (inserted) {
+      const k = cur.indexOf("\n\n"+inserted);
+      if (k >= 0) cur = cur.slice(0,k) + cur.slice(k+2+inserted.length);
+      else { const k2 = cur.indexOf(inserted); if (k2 >= 0) cur = cur.slice(0,k2) + cur.slice(k2+inserted.length); }
+    }
+    const raw = mta.value.trim();
+    inserted = raw ? fill(paraphrase(raw)) : "";
+    if (inserted) cur = insertBeforeClosing(cur, inserted);
+    ta.value = cur; checks();
+  }
+  let mt = null;
+  mta.addEventListener("input", ()=>{ clearTimeout(mt); mt = setTimeout(applyMine, 450); });
+  mta.addEventListener("blur", ()=>{ clearTimeout(mt); applyMine(); });
+
+  const act = document.createElement("div"); act.className="actions";
+  const copy = document.createElement("button"); copy.className="btn"; copy.textContent="Copy reply";
+  const ok = document.createElement("span"); ok.className="ok";
+  copy.onclick=()=>copyText(ta.value, ok);
+  const refresh = document.createElement("button"); refresh.className="btn ghost"; refresh.textContent="Refresh details";
+  refresh.title="Re-apply names and patient details after changing them above";
+  refresh.onclick=()=>show(cur);
+  act.append(copy, refresh, ok);
+  card.appendChild(act);
+
+  const chkBox = document.createElement("div"); chkBox.className="checks";
+  function checks(){
+    chkBox.innerHTML="";
+    const h=document.createElement("b"); h.className="h"; h.textContent="Quality check (updates as you edit)"; chkBox.appendChild(h);
+    runChecks(ta.value, text).forEach(c=>{
+      const row=document.createElement("div"); row.className="it";
+      const ic=document.createElement("span"); ic.className=c.lvl+"-i"; ic.textContent = c.lvl==="ok"?"✓":(c.lvl==="warn"?"!":"i");
+      const tx=document.createElement("span"); tx.textContent=c.msg; row.append(ic,tx); chkBox.appendChild(row);
+    });
+  }
+  ta.addEventListener("input", checks);
+  card.appendChild(chkBox);
+
+  const det = document.createElement("details");
+  const sm = document.createElement("summary"); sm.textContent="Agent notes (internal, not for the patient)";
+  const ul = document.createElement("ul"); cat.notes.forEach(n=>{ const li=document.createElement("li"); li.textContent=n; ul.appendChild(li); });
+  det.append(sm, ul); card.appendChild(det);
+
+  const rem = document.createElement("div"); rem.className="flag blue";
+  rem.textContent="Before sending: replace every [bracket] with real details, and never include internal tool links, internal limits or clinical advice.";
+  card.appendChild(rem);
+
+  thread.appendChild(card);
+  show(0);
+  card.scrollIntoView({behavior:"smooth", block:"end"});
+}
+
+$("send").onclick = ()=>{ const v=input.value.trim(); if(!v) return; addCard(v); input.value=""; input.focus(); };
+input.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){ e.preventDefault(); $("send").click(); }});
+const wipe = ()=>["d_address","d_postcode","d_email","d_phone","d_order"].forEach(i=>$(i).value="");
+$("wipe").onclick = wipe;
+$("clear").onclick = ()=>{ wipe(); thread.innerHTML=""; const e=document.createElement("div"); e.className="empty"; e.id="empty"; e.innerHTML="<p><b>Chat cleared.</b> Paste the next patient message below.</p>"; thread.appendChild(e); input.value=""; };
+</script>
+</body>
+</html>
